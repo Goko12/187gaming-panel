@@ -22,12 +22,6 @@ const stats = [
     detail: "Normal yük",
     accent: "text-sky-400",
   },
-  {
-    label: "RAM",
-    value: "2.1 GB",
-    detail: "12 GB toplam",
-    accent: "text-violet-400",
-  },
 ];
 
 const logs = [
@@ -48,10 +42,28 @@ const logs = [
   },
 ];
 
-export default function Dashboard() {
+export default function Dashboard({ status, apiError }) {
+  const ramUsedGB = status?.system?.ramUsedGB ?? 0;
+  const ramTotalGB = status?.system?.ramTotalGB ?? 0;
+  const ramPercent = status?.system?.ramPercent ?? 0;
+
+  const apiStatusText = apiError
+    ? "API Bağlantısı Yok"
+    : status
+      ? "API Bağlı"
+      : "Kontrol ediliyor...";
+
   return (
     <>
       <Header />
+
+      <p
+        className={`mb-6 text-sm font-semibold ${
+          apiError ? "text-red-400" : "text-emerald-400"
+        }`}
+      >
+        {apiStatusText}
+      </p>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => (
@@ -60,6 +72,13 @@ export default function Dashboard() {
             {...stat}
           />
         ))}
+
+        <StatCard
+          label="RAM"
+          value={`${ramUsedGB} GB`}
+          detail={`${ramTotalGB} GB toplam`}
+          accent={apiError ? "text-red-400" : "text-violet-400"}
+        />
       </section>
 
       <section className="mt-8 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
@@ -69,6 +88,7 @@ export default function Dashboard() {
               <p className="text-sm text-zinc-500">
                 Sunucu Kaynakları
               </p>
+
               <h2 className="text-xl font-bold">
                 Sistem Durumu
               </h2>
@@ -89,8 +109,8 @@ export default function Dashboard() {
 
             <ProgressBar
               label="RAM"
-              value={18}
-              description="2.1 / 12 GB"
+              value={ramPercent}
+              description={`${ramUsedGB} / ${ramTotalGB} GB`}
               barClassName="bg-violet-400"
             />
 

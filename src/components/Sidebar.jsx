@@ -1,14 +1,20 @@
 ﻿import SidebarItem from "./SidebarItem";
 
 const menuItems = [
-  "Dashboard",
-  "Oyuncular",
-  "Sunucu Yönetimi",
-  "Loglar",
-  "Ayarlar",
+  {
+    id: "dashboard",
+    label: "Dashboard",
+  },
+  {
+    id: "players",
+    label: "Oyuncular",
+  },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({
+  activePage,
+  onPageChange,
+}) {
   return (
     <aside className="border-r border-zinc-800 bg-zinc-900/70 p-5">
       <div className="mb-10 flex items-center gap-3">
@@ -17,17 +23,23 @@ export default function Sidebar() {
         </div>
 
         <div>
-          <p className="font-black tracking-wide">187 Gaming</p>
-          <p className="text-xs text-zinc-500">Control Panel</p>
+          <p className="font-black tracking-wide">
+            187 Gaming
+          </p>
+
+          <p className="text-xs text-zinc-500">
+            Control Panel
+          </p>
         </div>
       </div>
 
       <nav className="space-y-2">
-        {menuItems.map((item, index) => (
+        {menuItems.map((item) => (
           <SidebarItem
-            key={item}
-            label={item}
-            active={index === 0}
+            key={item.id}
+            label={item.label}
+            active={activePage === item.id}
+            onClick={() => onPageChange(item.id)}
           />
         ))}
       </nav>
@@ -39,11 +51,13 @@ export default function Sidebar() {
 
         <div className="mt-3 flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-          <span className="font-semibold">Online</span>
+          <span className="font-semibold">
+            Online
+          </span>
         </div>
 
         <p className="mt-2 text-xs text-zinc-500">
-          Gateway  188.132.197.179
+          Gateway · 188.132.197.179
         </p>
       </div>
     </aside>
