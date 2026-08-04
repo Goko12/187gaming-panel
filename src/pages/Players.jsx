@@ -1,80 +1,91 @@
-import { useEffect, useState } from "react";
-import { getPlayers } from "../services/api";
+import { useEffect, useMemo, useState } from "react";
+import { addAdmin, getAdmins, getLiveStatistics, removeAdmin } from "../services/api";
 
-function PlayerCard({ player }) {
-  const growthPercent = Math.max(
-    0,
-    Math.min(Number(player.growthPercent) || 0, 100),
+const clampPercent = (value) => Math.max(0, Math.min(Math.round((Number(value) || 0) * (Number(value) <= 1 ? 100 : 1)), 100));
+
+const actions = [
+  { id: "teleport", label: "Teleport", icon: "⌖" },
+  { id: "body", label: "Body Drop", icon: "♟" },
+  { id: "food", label: "Food Drop", icon: "◆" },
+  { id: "heal", label: "İyileştir", icon: "+" },
+  { id: "message", label: "Mesaj", icon: "✉" },
+  { id: "kick", label: "Kick", icon: "↪", danger: true },
+  { id: "ban", label: "Ban", icon: "⊘", danger: true },
+];
+
+function Metric({ label, value, icon, color }) {
+  return (
+    <div className="min-w-0">
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px]">
+        <span className="flex items-center gap-1.5 font-semibold text-zinc-500"><span style={{ color }}>{icon}</span>{label}</span>
+        <span className="font-black text-zinc-300">%{value}</span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-white/5"><div className="h-full rounded-full transition-all" style={{ width: `${value}%`, background: color }} /></div>
+    </div>
   );
+}
 
-  const genderText =
-    player.gender === "Male"
-      ? "Erkek"
-      : player.gender === "Female"
-        ? "Dişi"
-        : player.gender || "Bilinmiyor";
+function PlayerCard({ player, adminInfo, busySteamId, onAddAdmin, onRemoveAdmin, onAction }) {
+  const growth = player.growthPercent ?? clampPercent(player.growth);
+  const health = clampPercent(player.health);
+  const stamina = clampPercent(player.stamina);
+  const hunger = clampPercent(player.hunger);
+  const thirst = clampPercent(player.thirst);
+  const isAdmin = Boolean(adminInfo);
+  const isProtected = Boolean(adminInfo?.protected);
+  const isBusy = busySteamId === player.steamId;
+  const gender = player.gender === "Male" ? "Erkek" : player.gender === "Female" ? "Dişi" : player.gender || "Bilinmiyor";
 
   return (
-    <article className="group overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70 transition duration-300 hover:-translate-y-1 hover:border-emerald-500/40 hover:shadow-2xl hover:shadow-emerald-950/20">
-      <div className="border-b border-zinc-800 bg-gradient-to-r from-emerald-500/10 to-transparent p-5">
-        <div className="flex items-start justify-between gap-4">
+    <article className="overflow-hidden rounded-xl border border-white/5 bg-[#111116] shadow-[0_18px_50px_rgba(0,0,0,.2)]">
+      <div className="border-b border-white/5 bg-gradient-to-r from-emerald-500/[.08] to-transparent p-4">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-emerald-400">
-              Oyuncu
-            </p>
-
-            <h2 className="mt-2 truncate text-2xl font-black text-white">
-              {player.name}
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[9px] font-black uppercase tracking-[.22em] text-emerald-400">Oyuncu</span>
+              {isAdmin && <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[8px] font-black uppercase text-amber-300">{isProtected ? "Korumalı Admin" : "Admin"}</span>}
+            </div>
+            <h2 className="mt-1.5 truncate text-xl font-black">{player.name}</h2>
+            <p className="mt-0.5 truncate text-[10px] text-zinc-600">{player.steamId}</p>
           </div>
-
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-xl">
-            🦖
-          </div>
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/15 bg-emerald-500/10 text-lg">🦖</div>
         </div>
       </div>
 
-      <div className="space-y-5 p-5">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
-            <p className="text-xs text-zinc-500">Dinozor</p>
-            <p className="mt-1 truncate font-bold text-zinc-100">
-              {player.dinosaur || "Bilinmiyor"}
-            </p>
-          </div>
+      <div className="space-y-4 p-4">
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-lg border border-white/5 bg-black/20 p-2.5"><p className="text-[9px] uppercase tracking-wider text-zinc-700">Dinozor</p><p className="mt-1 truncate text-xs font-black">{player.dinosaur || "Bilinmiyor"}</p><p className="mt-1 truncate font-mono text-[8px] text-zinc-700">{player.dinosaurId || "ID bekleniyor"}</p></div>
+          <div className="rounded-lg border border-white/5 bg-black/20 p-2.5"><p className="text-[9px] uppercase tracking-wider text-zinc-700">Cinsiyet</p><p className="mt-1 text-xs font-black">{gender}</p></div>
+          <div className="rounded-lg border border-white/5 bg-black/20 p-2.5"><p className="text-[9px] uppercase tracking-wider text-zinc-700">Büyüme</p><p className="mt-1 text-xs font-black text-lime-400">%{growth}</p></div>
+        </div>
 
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
-            <p className="text-xs text-zinc-500">Cinsiyet</p>
-            <p className="mt-1 font-bold text-zinc-100">
-              {genderText}
-            </p>
-          </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Metric label="Health" value={health} icon="♥" color="#ef4444" />
+          <Metric label="Stamina" value={stamina} icon="ϟ" color="#eab308" />
+          <Metric label="Hunger" value={hunger} icon="◔" color="#f97316" />
+          <Metric label="Thirst" value={thirst} icon="●" color="#3b82f6" />
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 rounded-lg border border-white/5 bg-black/20 p-2.5 text-center">
+          {[["X", player.location?.x ?? player.x], ["Y", player.location?.y ?? player.y], ["Z", player.location?.z ?? player.z]].map(([label, value]) => (
+            <div key={label}><p className="text-[8px] font-bold text-zinc-700">{label}</p><p className="mt-0.5 truncate font-mono text-[10px] text-zinc-400">{Number(value ?? 0).toFixed(0)}</p></div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 rounded-lg border border-white/5 bg-black/20 p-2.5 text-[10px]"><div><p className="text-zinc-700">Oturum</p><p className="font-black text-zinc-300">{Math.floor(Number(player.sessionSeconds ?? 0) / 60)} dk</p></div><div><p className="text-zinc-700">Son görülme</p><p className="font-black text-zinc-300">{player.lastSeenAt ? new Date(player.lastSeenAt).toLocaleTimeString("tr-TR") : "—"}</p></div></div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {actions.map((item) => (
+            <button key={item.id} title={item.label} onClick={() => onAction(item, player)} className={`flex h-8 min-w-8 items-center justify-center rounded-full border px-2 text-[11px] font-black transition hover:-translate-y-0.5 ${item.danger ? "border-red-500/20 bg-red-500/[.06] text-red-400 hover:bg-red-500/15" : "border-white/10 bg-white/[.03] text-zinc-400 hover:border-emerald-500/30 hover:bg-emerald-500/10 hover:text-emerald-300"}`}>
+              {item.icon}
+            </button>
+          ))}
         </div>
 
         <div>
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-sm font-semibold text-zinc-300">
-              Büyüme
-            </p>
-
-            <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-sm font-bold text-emerald-400">
-              %{growthPercent}
-            </span>
-          </div>
-
-          <div className="h-3 overflow-hidden rounded-full bg-zinc-800">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-700"
-              style={{ width: `${growthPercent}%` }}
-            />
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
-          <p className="text-xs text-zinc-500">Steam64 ID</p>
-          <p className="mt-1 break-all font-mono text-sm text-zinc-300">
-            {player.steamId}
-          </p>
+          {!isAdmin && <button disabled={isBusy} onClick={() => onAddAdmin(player.steamId)} className="rounded-lg bg-emerald-500 px-3 py-2 text-[11px] font-black text-zinc-950 disabled:opacity-50">{isBusy ? "İşleniyor..." : "Admin Yap"}</button>}
+          {isAdmin && !isProtected && <button disabled={isBusy} onClick={() => onRemoveAdmin(player.steamId)} className="rounded-lg bg-red-500 px-3 py-2 text-[11px] font-black disabled:opacity-50">{isBusy ? "İşleniyor..." : "Adminliği Kaldır"}</button>}
+          {isProtected && <span className="inline-flex rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[10px] font-bold text-amber-300">Bu admin kaldırılamaz</span>}
         </div>
       </div>
     </article>
@@ -83,134 +94,47 @@ function PlayerCard({ player }) {
 
 export default function Players() {
   const [players, setPlayers] = useState([]);
+  const [admins, setAdmins] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [busySteamId, setBusySteamId] = useState("");
+  const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const adminMap = useMemo(() => new Map(admins.map((admin) => [admin.steamId, admin])), [admins]);
 
-  useEffect(() => {
-    let active = true;
+  async function loadData() {
+    try {
+      const [playersData, adminsData] = await Promise.all([getLiveStatistics(), getAdmins()]);
+      setPlayers(playersData.players ?? []);
+      setAdmins(adminsData.admins ?? []);
+      setErrorMessage("");
+    } catch (error) { setErrorMessage(error.message); } finally { setLoading(false); }
+  }
 
-    async function loadPlayers() {
-      try {
-        const data = await getPlayers();
+  useEffect(() => { loadData(); const id = setInterval(loadData, 3000); return () => clearInterval(id); }, []);
 
-        if (!active) {
-          return;
-        }
+  function handleAction(item, player) {
+    setMessage(`${player.name} için “${item.label}” arayüzü hazır. RCON komutu sonraki aşamada bağlanacak.`);
+  }
 
-        setPlayers(data.players ?? []);
-        setErrorMessage("");
-      } catch (error) {
-        console.error("Oyuncu listesi alınamadı:", error);
+  async function handleAddAdmin(steamId) {
+    if (!window.confirm(`${steamId} admin yapılsın mı?`)) return;
+    try { setBusySteamId(steamId); await addAdmin(steamId); await loadData(); setMessage("Admin eklendi. Sunucuyu yeniden başlat."); } catch (e) { setErrorMessage(e.message); } finally { setBusySteamId(""); }
+  }
 
-        if (active) {
-          setErrorMessage("Oyuncu listesi alınamadı.");
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadPlayers();
-
-    const intervalId = setInterval(loadPlayers, 10000);
-
-    return () => {
-      active = false;
-      clearInterval(intervalId);
-    };
-  }, []);
+  async function handleRemoveAdmin(steamId) {
+    if (!window.confirm(`${steamId} adminliği kaldırılsın mı?`)) return;
+    try { setBusySteamId(steamId); await removeAdmin(steamId); await loadData(); setMessage("Adminlik kaldırıldı. Sunucuyu yeniden başlat."); } catch (e) { setErrorMessage(e.message); } finally { setBusySteamId(""); }
+  }
 
   return (
     <div>
-      <header className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.3em] text-emerald-400">
-            Oyuncu yönetimi
-          </p>
-
-          <h1 className="mt-2 text-3xl font-black md:text-5xl">
-            Oyuncular
-          </h1>
-
-          <p className="mt-2 max-w-2xl text-zinc-500">
-            The Isle günlüklerinde son görülen oyuncular ve karakter
-            bilgileri.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 px-5 py-4">
-          <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">
-            Listelenen
-          </p>
-
-          <p className="mt-1 text-3xl font-black text-emerald-400">
-            {players.length}
-          </p>
-        </div>
+      <header className="mb-5 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div><p className="text-[10px] font-black uppercase tracking-[.28em] text-emerald-400">Oyuncu Yönetimi</p><h1 className="mt-1 text-2xl font-black md:text-3xl">Oyuncular</h1><p className="mt-1 text-xs text-zinc-600">Canlı karakter istatistikleri ve hızlı yönetim işlemleri.</p></div>
+        <div className="flex gap-2"><div className="rounded-xl border border-white/5 bg-[#111116] px-4 py-2.5"><p className="text-[8px] uppercase tracking-wider text-zinc-700">Oyuncular</p><p className="text-xl font-black text-emerald-400">{players.length}</p></div><div className="rounded-xl border border-white/5 bg-[#111116] px-4 py-2.5"><p className="text-[8px] uppercase tracking-wider text-zinc-700">Adminler</p><p className="text-xl font-black text-amber-300">{admins.length}</p></div></div>
       </header>
-
-      <div className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4">
-        <span className="text-lg">⚠️</span>
-
-        <div>
-          <p className="font-semibold text-amber-300">
-            Log tabanlı oyuncu listesi
-          </p>
-
-          <p className="mt-1 text-sm leading-6 text-zinc-400">
-            Bu liste oyuncuların son görülen kayıtlarını gösterir. Oyuncunun
-            hâlâ çevrimiçi olduğunu kesin olarak doğrulamaz.
-          </p>
-        </div>
-      </div>
-
-      {loading && (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-8 text-center">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-zinc-700 border-t-emerald-400" />
-          <p className="mt-4 text-zinc-400">
-            Oyuncular yükleniyor...
-          </p>
-        </div>
-      )}
-
-      {!loading && errorMessage && (
-        <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-6">
-          <p className="font-bold text-red-400">
-            {errorMessage}
-          </p>
-
-          <p className="mt-2 text-sm text-zinc-500">
-            API ve Vite pencerelerinin açık olduğunu kontrol et.
-          </p>
-        </div>
-      )}
-
-      {!loading && !errorMessage && players.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/40 p-10 text-center">
-          <div className="text-4xl">🦕</div>
-
-          <h2 className="mt-4 text-xl font-bold">
-            Oyuncu kaydı bulunamadı
-          </h2>
-
-          <p className="mt-2 text-zinc-500">
-            TheIsle.log dosyasında eşleşen bir oyuncu kaydı henüz yok.
-          </p>
-        </div>
-      )}
-
-      {!loading && !errorMessage && players.length > 0 && (
-        <section className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
-          {players.map((player) => (
-            <PlayerCard
-              key={player.steamId}
-              player={player}
-            />
-          ))}
-        </section>
-      )}
+      {message && <div className="mb-3 rounded-xl border border-emerald-500/15 bg-emerald-500/[.06] p-3 text-xs text-emerald-300">{message}</div>}
+      {errorMessage && <div className="mb-3 rounded-xl border border-red-500/15 bg-red-500/[.06] p-3 text-xs text-red-300">{errorMessage}</div>}
+      {loading ? <div className="rounded-xl border border-white/5 bg-[#111116] p-8 text-center text-xs text-zinc-600">Oyuncular yükleniyor...</div> : players.length === 0 ? <div className="rounded-xl border border-dashed border-white/10 bg-[#111116] p-12 text-center"><div className="text-3xl">🦕</div><h2 className="mt-3 text-base font-black">Çevrimiçi oyuncu yok</h2><p className="mt-1 text-xs text-zinc-600">Bir oyuncu bağlandığında burada görünecek.</p></div> : <section className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">{players.map((player) => <PlayerCard key={player.steamId} player={player} adminInfo={adminMap.get(player.steamId)} busySteamId={busySteamId} onAddAdmin={handleAddAdmin} onRemoveAdmin={handleRemoveAdmin} onAction={handleAction} />)}</section>}
     </div>
   );
 }

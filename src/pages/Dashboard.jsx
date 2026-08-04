@@ -1,128 +1,68 @@
-﻿import Header from "../components/Header";
+import { useEffect, useState } from "react";
+import Header from "../components/Header";
 import LogPanel from "../components/LogPanel";
 import ProgressBar from "../components/ProgressBar";
 import StatCard from "../components/StatCard";
-
-const stats = [
-  {
-    label: "Sunucu Durumu",
-    value: "Online",
-    detail: "Gateway",
-    accent: "text-emerald-400",
-  },
-  {
-    label: "Oyuncular",
-    value: "1 / 20",
-    detail: "Aktif bağlantı",
-    accent: "text-white",
-  },
-  {
-    label: "CPU",
-    value: "%12",
-    detail: "Normal yük",
-    accent: "text-sky-400",
-  },
-];
+import { getLivePlayers } from "../services/api";
 
 const logs = [
-  {
-    time: "03:44",
-    type: "Oyuncu",
-    message: "JUNOX sunucuya bağlandı.",
-  },
-  {
-    time: "03:45",
-    type: "Harita",
-    message: "Gateway haritası başarıyla yüklendi.",
-  },
-  {
-    time: "03:46",
-    type: "Sistem",
-    message: "The Isle sunucusu çevrimiçi.",
-  },
+  { time: "03:44", type: "Oyuncu", message: "Oyuncu listesi RCON üzerinden güncellendi." },
+  { time: "03:45", type: "Harita", message: "Gateway canlı haritası hazır." },
+  { time: "03:46", type: "Sistem", message: "The Isle sunucusu çevrimiçi." },
 ];
 
 export default function Dashboard({ status, apiError }) {
-  const ramUsedGB = status?.system?.ramUsedGB ?? 0;
-  const ramTotalGB = status?.system?.ramTotalGB ?? 0;
-  const ramPercent = status?.system?.ramPercent ?? 0;
+  const [players, setPlayers] = useState([]);
 
-  const apiStatusText = apiError
-    ? "API Bağlantısı Yok"
-    : status
-      ? "API Bağlı"
-      : "Kontrol ediliyor...";
+  useEffect(() => {
+    let active = true;
+    async function loadPlayers() {
+      try {
+        const data = await getLivePlayers();
+        if (active) setPlayers(data.players ?? []);
+      } catch { /* status banner handles connection state */ }
+    }
+    loadPlayers();
+    const id = setInterval(loadPlayers, 5000);
+    return () => { active = false; clearInterval(id); };
+  }, []);
+
+  const system = status?.system ?? {};
+  const server = status?.server ?? {};
+  const cpu = system.cpuPercent ?? 0;
+  const ram = system.ramPercent ?? 0;
+  const disk = system.diskPercent ?? 0;
 
   return (
     <>
       <Header />
+      <div className={`mb-4 inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[10px] font-bold ${apiError ? "border-red-500/20 bg-red-500/10 text-red-400" : "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"}`}>
+        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+        {apiError ? "API BAĞLANTISI YOK" : status ? "API BAĞLI" : "KONTROL EDİLİYOR"}
+      </div>
 
-      <p
-        className={`mb-6 text-sm font-semibold ${
-          apiError ? "text-red-400" : "text-emerald-400"
-        }`}
-      >
-        {apiStatusText}
-      </p>
-
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => (
-          <StatCard
-            key={stat.label}
-            {...stat}
-          />
-        ))}
-
-        <StatCard
-          label="RAM"
-          value={`${ramUsedGB} GB`}
-          detail={`${ramTotalGB} GB toplam`}
-          accent={apiError ? "text-red-400" : "text-violet-400"}
-        />
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Sunucu" value={server.online ? "Online" : "Offline"} detail="Gateway" accent="text-emerald-400" icon="●" />
+        <StatCard label="Oyuncular" value={`${players.length} / 20`} detail="Canlı bağlantı" icon="◉" />
+        <StatCard label="CPU" value={`%${cpu}`} detail="Anlık işlemci yükü" accent="text-sky-400" icon="⌁" />
+        <StatCard label="RAM" value={`${system.ramUsedGB ?? 0} GB`} detail={`${system.ramTotalGB ?? 0} GB toplam`} accent="text-violet-400" icon="▣" />
       </section>
 
-      <section className="mt-8 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <article className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
-          <div className="mb-6 flex items-center justify-between gap-4">
+      <section className="mt-4 grid gap-4 xl:grid-cols-[1.25fr_.75fr]">
+        <article className="rounded-xl border border-white/5 bg-[#111116] p-4">
+          <div className="mb-5 flex items-center justify-between">
             <div>
-              <p className="text-sm text-zinc-500">
-                Sunucu Kaynakları
-              </p>
-
-              <h2 className="text-xl font-bold">
-                Sistem Durumu
-              </h2>
+              <p className="text-[10px] font-bold uppercase tracking-[.18em] text-zinc-600">Sunucu Kaynakları</p>
+              <h2 className="mt-1 text-base font-black">Sistem Durumu</h2>
             </div>
-
-            <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-sm text-emerald-400">
-              Stabil
-            </span>
+            <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[9px] font-bold text-emerald-400">STABİL</span>
           </div>
-
-          <div className="space-y-6">
-            <ProgressBar
-              label="CPU"
-              value={12}
-              description="%12"
-              barClassName="bg-sky-400"
-            />
-
-            <ProgressBar
-              label="RAM"
-              value={ramPercent}
-              description={`${ramUsedGB} / ${ramTotalGB} GB`}
-              barClassName="bg-violet-400"
-            />
-
-            <ProgressBar
-              label="Disk"
-              value={34}
-              description="%34"
-              barClassName="bg-amber-400"
-            />
+          <div className="space-y-5">
+            <ProgressBar label="CPU" value={cpu} description={`%${cpu}`} barClassName="bg-sky-400" />
+            <ProgressBar label="RAM" value={ram} description={`${system.ramUsedGB ?? 0} / ${system.ramTotalGB ?? 0} GB`} barClassName="bg-violet-400" />
+            <ProgressBar label="Disk" value={disk} description={`%${disk}`} barClassName="bg-amber-400" />
           </div>
         </article>
-
         <LogPanel logs={logs} />
       </section>
     </>
